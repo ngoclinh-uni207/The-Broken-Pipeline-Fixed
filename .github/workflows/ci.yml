@@ -1,0 +1,52 @@
+name: Fix The Broken Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  fix-and-verify:
+    runs-on: ubuntu-latest
+
+    # Cấp quyền write để Bot Checkstyle có thể phê bình code trong PR (Bài 7)
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven' # Tối ưu tốc độ (Bài 6)
+
+      - name: Build and Test with Maven
+        # Lệnh verify sẽ kích hoạt Checkstyle, Unit Test và JaCoCo (Bài 5)
+        run: mvn clean verify
+
+      - name: Checkstyle Reviewer
+        if: always() # Chạy để biết còn lỗi định dạng nào không
+        uses: dbelyaev/action-checkstyle@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          level: warning
+
+      - name: Upload JaCoCo Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+
+      - name: Upload Application Logs
+        if: always() # Quan trọng để đọc log xem tại sao pipeline từng bị "Broken"
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-logs
+          path: logs/*.log
